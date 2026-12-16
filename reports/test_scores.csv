@@ -1,0 +1,7 @@
+model,setting,RMSE,MAE,R2,MAPE,cv_rmse,fit_seconds
+Naive (previous value),y(t) = y(t - 10 min),65.185076,26.047461,0.449128,0.218642,,0.000000
+Linear Regression,defaults,68.997565,27.901445,0.382806,0.238393,88.250759,9.072715
+Ridge,alpha=567,66.591824,26.643100,0.425095,0.222358,80.560338,9.092944
+Random Forest,"max_depth=10, max_features=0.7, min_samples_leaf=8, n_estimators=152",56.807785,22.822367,0.581621,0.191399,65.428952,127.305024
+Gradient Boosting,"learning_rate=0.0335, max_depth=2, n_estimators=199, subsample=0.657",58.765636,23.428876,0.552285,0.191290,66.772935,102.171740
+XGBoost,"colsample_bytree=0.782, learning_rate=0.0317, max_depth=4, min_child_weight=5, n_estimators=585, reg_lambda=2.34, subsample=0.776",56.900831,23.295303,0.580249,0.196580,66.829060,38.415302
