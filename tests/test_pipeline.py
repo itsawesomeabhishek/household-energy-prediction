@@ -1,0 +1,90 @@
+"""Checks for leakage, lag correctness, the saved model and the Streamlit app.
+
+    python -m pytest -v
+"""
+
+import json
+import sys
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pytest
+from sklearn.model_selection import TimeSeriesSplit
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from src.config import BEST_MODEL, CV_SPLITS, MODEL_CARD, NOISE, TARGET, TIME  # noqa: E402
+from src.data import load_data  # noqa: E402
+from src.features import BASELINE, FEATURES, LAGS, build_features, time_split  # noqa: E402
+from src.models import scores  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def data():
+    return load_data()
+
+
+@pytest.fixture(scope="module")
+def frame(data):
+    return build_features(data)
+
+
+@pytest.fixture(scope="module")
+def split(frame):
+    return time_split(frame)
+
+
+def test_training_period_precedes_test_period(split):
+    training, test = split
+    assert training[TIME].max() < test[TIME].min()
+    assert training[TIME].is_monotonic_increasing and test[TIME].is_monotonic_increasing
+
+
+def test_cross_validation_folds_are_forward_in_time(split):
+    training, _ = split
+    for train_rows, validation_rows in TimeSeriesSplit(n_splits=CV_SPLITS).split(training):
+        assert train_rows.max() < validation_rows.min()
+
+
+def test_no_missing_values_after_lags(frame):
+    assert not frame[FEATURES + [TARGET]].isna().any().any()
+    assert len(frame) == 19_735 - LAGS["lag_24h"]  # only the first day is dropped
+
+
+def test_lags_only_look_back(data, frame):
+    source = data.set_index(TIME)[TARGET]
+    for name, steps in LAGS.items():
+        expected = source.shift(steps).loc[frame[TIME]].to_numpy()
+        assert np.array_equal(frame[name].to_numpy(), expected), name
+    # The rolling windows end at the previous reading, never the current one.
+    expected = source.shift(1).rolling(6).mean().loc[frame[TIME]].to_numpy()
+    assert np.allclose(frame["roll_mean_1h"].to_numpy(), expected)
+
+
+def test_random_variables_are_dropped(frame):
+    assert not set(NOISE) & set(frame.columns)
+    assert not set(NOISE) & set(FEATURES)
+
+
+def test_best_model_beats_previous_value_baseline(split):
+    assert BEST_MODEL.exists(), "Run python main.py first"
+    _, test = split
+    model = joblib.load(BEST_MODEL)
+    model_scores = scores(test[TARGET], model.predict(test[FEATURES]))
+    baseline_scores = scores(test[TARGET], test[BASELINE])
+    assert model_scores["RMSE"] < baseline_scores["RMSE"]
+    assert model_scores["MAE"] < baseline_scores["MAE"]
+    card = json.loads(MODEL_CARD.read_text(encoding="utf-8"))
+    assert card["features"] == FEATURES
+
+
+def test_streamlit_app_starts():
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(str(ROOT / "app" / "app.py"), default_timeout=120).run()
+    assert not app.exception, app.exception
+    assert any("Wh" in metric.value for metric in app.metric)
+    app.slider[0].set_value(8).run()  # change the hour and predict again
+    assert not app.exception
