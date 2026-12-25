@@ -1,12 +1,13 @@
 """The landing page. Every number comes from the saved model or from the dataset."""
 
+import calendar
 import json
 
 import numpy as np
 import pandas as pd
 import streamlit as st
 
-from shared import ROOT, SITUATIONS, VIEWS, asset, load_model, moment_row, picture, preview, python_source
+from shared import FEATURE_HELP, ROOMS, ROOT, SITUATIONS, VIEWS, asset, load_model, moment_row, picture, preview, python_source
 from src.explain import inner_model
 
 SLUG = {name: name.lower().replace(" ", "-") for name in SITUATIONS}
@@ -34,13 +35,54 @@ INSIDE = [  # one per tab, in the same order as VIEWS
 ]
 
 
+RECENT = {
+    "lag_10min": "Was the last reading above {} Wh?", "lag_20min": "Was the reading 20 minutes ago above {} Wh?",
+    "lag_1h": "Was the reading one hour ago above {} Wh?", "lag_3h": "Was the reading 3 hours ago above {} Wh?",
+    "lag_24h": "Was the reading at this time yesterday above {} Wh?", "roll_mean_1h": "Was the last hour's average above {} Wh?",
+    "roll_mean_3h": "Was the last 3 hours' average above {} Wh?", "roll_std_1h": "Did the last hour jump around by more than {} Wh?",
+}
+
+
+def question(feature, limit):
+    """One split of a tree in plain words; "Yes" always means the value is above the limit."""
+    clock = lambda hours: f"{int(round(hours * 6) // 6 % 24)}:{int(round(hours * 6) % 6)}0"  # to the nearest 10 minutes
+    if feature in RECENT:
+        return RECENT[feature].format(f"{limit:.0f}")
+    if feature == "hour":
+        return f"Is it {int(limit) + 1}:00 or later?"
+    if feature == "hour_sin":  # the sine is highest at 6:00, the cosine at midnight
+        start = np.arcsin(limit) * 12 / np.pi
+        return f"Is it between {clock(start)} and {clock(12 - start)}?"
+    if feature == "hour_cos":
+        width = np.arccos(limit) * 12 / np.pi
+        return f"Is it between {clock(24 - width)} and {clock(width)}?"
+    if feature == "month":
+        return f"Is it {calendar.month_name[int(limit) + 1]} or later?"
+    if feature.endswith("_vs_24h"):
+        kind, room, unit = ("Humidity", feature[3], "%") if feature.startswith("RH") else ("Temperature", feature[1], "°C")
+        return f"{kind} in the {ROOMS[room]}, against its last 24 hours: above {limit:+.1f} {unit}?"
+    return f"{FEATURE_HELP[feature]}: above {limit:.1f}?"
+
+
 @st.cache_data
 def tree_votes():
-    """What each tree of the forest predicts for every moment, in Wh."""
+    """For every moment and tree: its guess in Wh, its first four questions with the answers, and how many more it asks."""
     model, card = load_model()
     _, forest = inner_model(model)
-    return {name: [float(np.expm1(tree.predict(moment_row(card, name).to_numpy())[0])) for tree in forest.estimators_]
-            for name in SITUATIONS}
+    votes = {}
+    for name in SITUATIONS:
+        row = moment_row(card, name)
+        values = row.to_numpy(dtype=np.float32)
+        votes[name] = []
+        for estimator in forest.estimators_:
+            tree, node, asked = estimator.tree_, 0, []
+            while tree.children_left[node] != -1:
+                feature, limit = tree.feature[node], tree.threshold[node]
+                yes = bool(values[0, feature] > limit)
+                asked.append([question(row.columns[feature], limit), yes])
+                node = tree.children_right[node] if yes else tree.children_left[node]
+            votes[name].append([float(np.expm1(tree.value[node].item())), asked[:4], len(asked) - 4])
+    return votes
 
 
 def day():
@@ -64,26 +106,42 @@ def day():
 
 
 def forest():
-    votes = tree_votes()
-    tallest = max(max(v) for v in votes.values())
-    trees = "".join(
-        '<i style="' + ";".join(f"--{SLUG[name]}:{22 + 74 * (votes[name][n] / tallest) ** 0.7:.0f}px" for name in SITUATIONS)
-        + f'" data-votes="{"|".join(f"{votes[name][n]:.0f}" for name in SITUATIONS)}"></i>' for n in range(len(votes["Quiet night"])))
-    words = "".join(f'<p class="for-{SLUG[name]}">The shortest tree says <b>{min(v):.0f} Wh</b>, the tallest says <b>{max(v):.0f} Wh</b>. '
-                    f'Together they answer <strong>{preview(name):.0f} Wh</strong></p>' for name, v in votes.items())
+    _, card = load_model()
+    results = facts = ""
+    for name, votes in tree_votes().items():
+        answer = preview(name)
+        near = sum(abs(vote - answer) <= 20 for vote, _, _ in votes)
+        share = near / len(votes)
+        mood = "The trees agree, so this moment is easy." if share > 0.8 else \
+            "Most trees agree." if share > 0.5 else "The trees disagree, so this moment is hard to predict."
+        results += (f'<div class="for-{SLUG[name]}"><strong data-answer="{answer:.1f}">{answer:.0f} Wh</strong>'
+                    f"<p>{near} of {len(votes)} trees are within 20 Wh of this. {mood}</p></div>")
+        now = moment_row(card, name).iloc[0]
+        facts += (f'<p class="for-{SLUG[name]}">It is {now.hour:.0f}:00. The last reading was <b>{now.lag_10min:.0f} Wh</b>, '
+                  f"and the last hour's average was <b>{now.roll_mean_1h:.0f} Wh</b>.</p>")
+    ticks = "".join(f'<span style="left:{100 * value / 600:.2f}%">{value}</span>' for value in range(0, 601, 100))
     st.html(f"""<section class="woods" id="forest"><div class="wrap">
-      <h2>{len(votes["Quiet night"])} trees, one answer</h2>
-      <p class="intro">The model is a Random Forest. Each tree asks its own questions, such as “was the last reading above 100 Wh?”, and gives its own guess.
-        A taller tree guesses more. Pick a moment and watch them disagree.</p>
-      {moments("plain")}
-      <div class="trees" role="img" aria-label="One drawing for each tree; its height shows its guess">{trees}</div>
-      <div class="verdict"><div>{words}</div><p class="tree-says" role="status">Point at a tree to hear its guess.</p></div>
-      <p class="small">The answer is the average of all trees. It is worked out on a log scale, so a few very tall trees cannot take over.</p>
+      <h2>How does it decide?</h2>
+      <p class="intro">The model is a Random Forest, a group of {len(tree_votes()["Quiet night"])} decision trees. Pick a moment and follow it from the first question to the answer.</p>
+      {moments()}
+      <div class="decide">
+        <article class="one"><h3>1. One tree asks yes or no questions</h3>
+          <div class="facts">{facts}</div>
+          <ol class="asks"></ol>
+          <div class="guess"><img src="{picture("tree")}" alt=""><p role="status"></p></div>
+          <button type="button" class="another">Ask another tree</button></article>
+        <article class="everyone"><h3>2. All the trees make a guess</h3>
+          <p>Each bar counts the trees that guessed that amount. The orange bar holds the tree from step 1.</p>
+          <div class="bars-area"><div class="counts"></div><div class="mark"><b>Average</b></div><div class="ticks" aria-hidden="true">{ticks}</div></div>
+          <p class="unit">Guess, in Wh</p></article>
+        <article class="result"><h3>3. The average is the answer</h3>{results}</article>
+      </div>
+      <p class="small">The average is taken on a log scale, so a few very high guesses cannot pull it up too far.</p>
     </div></section>""")
 
 
-def moments(look=""):
-    return f'<div class="moments {look}" role="group" aria-label="Pick a moment">' + "".join(
+def moments():
+    return '<div class="moments" role="group" aria-label="Pick a moment">' + "".join(
         f'<button type="button" class="{SLUG[name]}" data-moment="{SLUG[name]}">{name}</button>' for name in SITUATIONS) + "</div>"
 
 
@@ -146,11 +204,10 @@ def game():
 
 
 def landing(predictor):
-    style = asset("landing.css").replace("TREE", f"url({picture('tree')})")
-    st.html(f"<style>{style}</style>")
+    st.html(f"<style>{asset('landing.css')}</style>")
     st.html(f"""<div class="hero" id="top">
       <nav><a class="logo" href="#top"><img src="{picture("logo")}" alt="">Next 10 Minutes</a>
-        <a href="#day">A day</a><a href="#forest">The forest</a><a href="#game">Play</a><a href="#how">How it was built</a><a href="#inside">What’s inside</a>
+        <a href="#day">A day</a><a href="#forest">How it decides</a><a href="#game">Play</a><a href="#how">How it was built</a><a href="#inside">What’s inside</a>
         <a class="btn small" href="predictor" data-press="open-0">Open the predictor</a></nav>
       <div class="pitch"><h1>What will your home use next?</h1>
         <p class="lead">I trained a model on 19,735 real readings from one home. It predicts the energy the appliances will use in the next 10 minutes.</p>
@@ -187,4 +244,5 @@ def landing(predictor):
             st.session_state.start_tour = True
             st.switch_page(predictor)
     drawing = json.dumps(asset("house.svg")).replace("<", "\\u003c")  # st.html drops a script that contains tags
-    st.html(f"<script>window.house = {drawing};\n{asset('landing.js')}</script>", unsafe_allow_javascript=True)
+    trees = json.dumps({SLUG[name]: votes for name, votes in tree_votes().items()})
+    st.html(f"<script>window.house = {drawing}; window.trees = {trees};\n{asset('landing.js')}</script>", unsafe_allow_javascript=True)

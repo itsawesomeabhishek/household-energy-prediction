@@ -195,3 +195,16 @@ def test_landing_page_numbers_match_the_data(data, split):
         assert abs(model.predict(row[FEATURES])[0] - moment.model) <= 0.5
         for minutes in range(10, 70, 10):
             assert readings[moment.time - pd.Timedelta(minutes=minutes)] == getattr(moment, f"minus_{minutes}")
+
+
+def test_the_drawn_trees_add_up_to_the_prediction():
+    sys.path.insert(0, str(ROOT / "app"))
+    from landing import preview, question, tree_votes
+
+    for name, votes in tree_votes().items():
+        assert np.expm1(np.mean([np.log1p(vote) for vote, _, _ in votes])) == pytest.approx(preview(name), abs=0.01)
+    last_reading = {question for _, asked, _ in tree_votes()["Cooking dinner"] for question, yes in asked if yes}
+    assert "Was the last reading above 85 Wh?" in last_reading  # it was 400 Wh
+    assert question("hour", 6.5) == "Is it 7:00 or later?"
+    assert question("hour_sin", 0.5) == "Is it between 2:00 and 10:00?"
+    assert question("hour_cos", 0.5) == "Is it between 20:00 and 4:00?"

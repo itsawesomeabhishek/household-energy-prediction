@@ -13,6 +13,43 @@
     const reading = document.querySelector(".house .reading");
     if (reading) reading.textContent = document.querySelector(`.bubble .for-${moment} strong`).textContent;
     all(".moments button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.moment === moment)));
+    showTrees();
+  };
+
+  // The trees: bars of 40 Wh, and one tree whose questions are written out.
+  let tree = 1;
+  const make = (tag, text, name = "") => Object.assign(document.createElement(tag), { textContent: text, className: name });
+  const bin = (vote) => Math.min(Math.floor(vote / 40), 14);
+  const showTrees = () => {
+    const area = document.querySelector(".decide");
+    if (!area) return;
+    const votes = window.trees[root.dataset.moment || order[0]], [guess, asked, more] = votes[tree];
+    area.querySelector(".asks").replaceChildren(...asked.map(([question, yes]) => {
+      const row = make("li", ""), answer = make("span", "", "answer");
+      answer.append(make("b", "Yes", yes ? "on" : ""), make("b", "No", yes ? "" : "on"));
+      answer.setAttribute("aria-label", yes ? "Yes" : "No");
+      row.append(make("span", question.replace(" Wh", "\u00a0Wh")), answer);
+      return row;
+    }), make("li", `and ${more} more question${more === 1 ? "" : "s"}`, "more"));
+    area.querySelector(".guess p").replaceChildren(`Tree ${tree + 1} guesses`, make("strong", `${guess.toFixed(0)} Wh`));
+    const counts = Array(15).fill(0);
+    votes.forEach(([vote]) => counts[bin(vote)]++);
+    const most = Math.max(...counts);
+    const place = area.querySelector(".counts");
+    if (!place.children.length) place.append(...counts.map((_, n) => {
+      const bar = make("button", "");
+      bar.type = "button"; bar.dataset.bin = n; bar.append(make("b", ""), make("i", ""));
+      return bar;
+    }));
+    [...place.children].forEach((bar, n) => {
+      bar.disabled = !counts[n];
+      bar.classList.toggle("on", n === bin(guess));
+      bar.setAttribute("aria-label", `${counts[n]} trees guess ${n * 40} to ${n * 40 + 40} Wh`);
+      bar.firstChild.textContent = counts[n] || "";
+      bar.lastChild.style.height = `${(82 * counts[n]) / most}%`;
+    });
+    const answer = area.querySelector(`.for-${root.dataset.moment || order[0]} strong`).dataset.answer;
+    area.querySelector(".bars-area").style.setProperty("--at", `${answer / 6}%`);
   };
 
   // The day: one column is one hour.
@@ -35,7 +72,8 @@
 
   const draw = () => {
     const place = document.querySelector('[data-drawing="house"]:empty');
-    if (place) { place.innerHTML = window.house; pick(root.dataset.moment || order[0]); showHour(); }
+    if (place) place.innerHTML = window.house;
+    if (place || document.querySelector(".asks:empty")) { pick(root.dataset.moment || order[0]); showHour(); }
   };
   const redraw = new MutationObserver(draw);
   redraw.observe(document.body, { childList: true, subtree: true });
@@ -44,11 +82,6 @@
   const point = (e) => {
     const bar = e.target.closest?.("[data-hour]");
     if (bar && +bar.dataset.hour !== hour) { hour = +bar.dataset.hour; showHour(); }
-    const tree = e.target.closest?.("[data-votes]");
-    if (tree) {
-      const vote = tree.dataset.votes.split("|")[order.indexOf(root.dataset.moment || order[0])];
-      document.querySelector(".tree-says").textContent = `Tree ${[...tree.parentNode.children].indexOf(tree) + 1} says ${vote} Wh.`;
-    }
   };
   on("pointerover", point);
   on("focusin", point);
@@ -62,6 +95,13 @@
     if (goal) { e.preventDefault(); goal.scrollIntoView({ behavior: calm ? "auto" : "smooth" }); return; }
     const moment = e.target.closest("[data-moment]");
     if (moment?.closest(".moments")) return pick(moment.dataset.moment);
+    if (e.target.closest(".another")) { tree = (tree + 1) % window.trees[order[0]].length; return showTrees(); }
+    const bar = e.target.closest("[data-bin]");
+    if (bar) {  // the next tree in this bar
+      const votes = window.trees[root.dataset.moment || order[0]];
+      do tree = (tree + 1) % votes.length; while (bin(votes[tree][0]) !== +bar.dataset.bin);
+      return showTrees();
+    }
     const kind = e.target.closest(".kind [data-kind]");
     if (kind) {
       document.querySelector(".sky").dataset.kind = kind.dataset.kind;

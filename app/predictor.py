@@ -5,42 +5,14 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from shared import (ROOT, SITUATIONS, STORIES, TYPICAL_3H, VIEWS, asset, build_row, load_model, picture, preview,
-                    python_source, start_values, with_averages)
+from shared import (FEATURE_HELP, ROOT, SITUATIONS, STORIES, TYPICAL_3H, VIEWS, asset, build_row, load_model, picture,
+                    preview, python_source, start_values, with_averages)
 from src.config import REPORTS
 from src.explain import inner_model
 
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 MONTHS = {"January": 1, "February": 2, "March": 3, "April": 4, "May": 5}
 
-ROOMS = {"1": "kitchen", "2": "living room", "3": "laundry room", "4": "office", "5": "bathroom",
-         "7": "ironing room", "8": "teenager's room", "9": "parents' room"}
-FEATURE_HELP = {
-    "lag_10min": "Energy used in the previous 10 minutes",
-    "lag_20min": "Energy used 20 minutes ago",
-    "lag_1h": "Energy used one hour ago",
-    "lag_3h": "Energy used three hours ago",
-    "lag_24h": "Energy used at the same time yesterday",
-    "roll_mean_1h": "Average use over the last hour",
-    "roll_mean_3h": "Average use over the last 3 hours",
-    "roll_std_1h": "How much use jumped around in the last hour",
-    "hour": "Hour of the day, 0 to 23",
-    "hour_sin": "Time of day placed on a 24-hour circle (sine)",
-    "hour_cos": "Time of day placed on a 24-hour circle (cosine)",
-    "day_of_week": "Day of the week, Monday = 0",
-    "is_weekend": "1 on Saturday and Sunday, otherwise 0",
-    "month": "Month of the year",
-    "lights": "Energy used by the lights",
-    "T_out": "Outdoor temperature",
-    "RH_out": "Outdoor humidity",
-    "Windspeed": "Wind speed outside",
-    "Visibility": "Visibility outside",
-    "Tdewpoint": "Dew point outside",
-    "Press_mm_hg": "Air pressure",
-    "T_in_out_diff": "Indoor minus outdoor temperature",
-    **{f"T{n}_vs_24h": f"Temperature change in the {room} against its last 24 hours" for n, room in ROOMS.items()},
-    **{f"RH_{n}_vs_24h": f"Humidity change in the {room} against its last 24 hours" for n, room in ROOMS.items()},
-}
 METRIC_HELP = {
     "RMSE": "Root mean squared error, in Wh. The typical size of an error, with big misses counted extra. Lower is better.",
     "MAE": "Mean absolute error, in Wh. How far off a prediction is on average. Lower is better.",
