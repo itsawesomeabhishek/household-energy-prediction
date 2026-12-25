@@ -1,0 +1,30 @@
+column,meaning,unit,group,lowest,typical,highest
+date,Start of the 10-minute interval,,Time,,,
+Appliances,Energy used by appliances (what the model predicts),Wh,Target,10.0,60.0,1080.0
+lights,Energy used by lights,Wh,Energy,0.0,0.0,70.0
+T1,Temperature in the kitchen,°C,Room sensor,16.8,21.6,26.3
+RH_1,Humidity in the kitchen,%,Room sensor,27.0,39.7,63.4
+T2,Temperature in the living room,°C,Room sensor,16.1,20.0,29.9
+RH_2,Humidity in the living room,%,Room sensor,20.5,40.5,56.0
+T3,Temperature in the laundry room,°C,Room sensor,17.2,22.1,29.2
+RH_3,Humidity in the laundry room,%,Room sensor,28.8,38.5,50.2
+T4,Temperature in the office,°C,Room sensor,15.1,20.7,26.2
+RH_4,Humidity in the office,%,Room sensor,27.7,38.4,51.1
+T5,Temperature in the bathroom,°C,Room sensor,15.3,19.4,25.8
+RH_5,Humidity in the bathroom,%,Room sensor,29.8,49.1,96.3
+T6,"Temperature outside the house, north side",°C,Room sensor,-6.1,7.3,28.3
+RH_6,"Humidity outside the house, north side",%,Room sensor,1.0,55.3,99.9
+T7,Temperature in the ironing room,°C,Room sensor,15.4,20.0,26.0
+RH_7,Humidity in the ironing room,%,Room sensor,23.2,34.9,51.4
+T8,Temperature in the teenager's room,°C,Room sensor,16.3,22.1,27.2
+RH_8,Humidity in the teenager's room,%,Room sensor,29.6,42.4,58.8
+T9,Temperature in the parents' room,°C,Room sensor,14.9,19.4,24.5
+RH_9,Humidity in the parents' room,%,Room sensor,29.2,40.9,53.3
+T_out,Outdoor temperature,°C,Weather station,-5.0,6.9,26.1
+Press_mm_hg,Air pressure,mm Hg,Weather station,729.3,756.1,772.3
+RH_out,Outdoor humidity,%,Weather station,24.0,83.7,100.0
+Windspeed,Wind speed,m/s,Weather station,0.0,3.7,14.0
+Visibility,Visibility,km,Weather station,1.0,40.0,66.0
+Tdewpoint,Dew point,°C,Weather station,-6.6,3.4,15.5
+rv1,Random number added by the authors as a trap (removed),,Noise,0.0,24.9,50.0
+rv2,The same random number again (removed),,Noise,0.0,24.9,50.0

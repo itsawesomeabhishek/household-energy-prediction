@@ -9,6 +9,7 @@ from pathlib import Path
 
 import joblib
 import numpy as np
+import pandas as pd
 import pytest
 from sklearn.model_selection import TimeSeriesSplit
 
@@ -86,5 +87,67 @@ def test_streamlit_app_starts():
     app = AppTest.from_file(str(ROOT / "app" / "app.py"), default_timeout=120).run()
     assert not app.exception, app.exception
     assert any("Wh" in metric.value for metric in app.metric)
-    app.slider[0].set_value(8).run()  # change the hour and predict again
+    app.slider(key="hour").set_value(8).run()  # change the hour and predict again
     assert not app.exception
+
+
+def test_streamlit_app_explains_changes():
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(str(ROOT / "app" / "app.py"), default_timeout=120).run()
+    before = app.metric[0].value
+    app.slider(key="previous").set_value(800).run()
+    assert not app.exception, app.exception
+    change = app.session_state["change"]
+    assert change["moved"] == ["previous"]
+    assert f"{change['was']:.0f} Wh" == before and f"{change['now']:.0f} Wh" == app.metric[0].value
+    assert change["now"] > change["was"]
+    # Each situation card must predict exactly what it shows, and reset every control.
+    for name in ["Quiet night", "Cooking dinner", "Burst just ended", "Normal evening"]:
+        app.button(key=name).click().run()
+        assert not app.exception, app.exception
+        assert app.button(key=name).label.endswith(app.metric[0].value)
+    assert app.metric[0].value == before
+
+
+@pytest.mark.parametrize(
+    "view", ["Model comparison", "Drivers (SHAP)", "Data patterns", "Dataset", "Q&A", "About"])
+def test_streamlit_tab_opens(view):
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(str(ROOT / "app" / "app.py"), default_timeout=120)
+    app.session_state["view"] = view
+    app.run()
+    assert not app.exception, app.exception
+    assert len(app.expander) > 1  # the tab was built, not only the control panel
+
+
+def test_streamlit_tour_visits_every_step():
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(str(ROOT / "app" / "app.py"), default_timeout=120).run()
+    app.button(key="tour-start").click().run()
+    steps = 0
+    while app.session_state["tour"] is not None:
+        assert not app.exception, app.exception
+        assert app.session_state["tour"] == steps
+        steps += 1
+        app.button(key="tour-next").click().run()
+    assert steps >= 5
+    assert app.session_state["view"] == "Prediction"
+    # Searching the questions narrows the list.
+    app.session_state["view"] = "Q&A"
+    app.run()
+    everything = len(app.expander)
+    app.text_input(key="search").set_value("overfitting").run()
+    assert not app.exception, app.exception
+    assert 0 < len(app.expander) < everything
+
+
+def test_dataset_tab_matches_the_data(data):
+    columns = pd.read_csv(ROOT / "data" / "columns.csv").set_index("column")
+    assert list(columns.index) == list(data.columns)
+    assert columns.loc[TARGET, "typical"] == data[TARGET].median()
+    assert columns.loc[TARGET, "highest"] == data[TARGET].max()
+    sample = pd.read_csv(ROOT / "data" / "sample_rows.csv")
+    assert sample[TARGET].tolist() == data[TARGET].head(len(sample)).tolist()

@@ -1,6 +1,28 @@
 [browser]
 gatherUsageStats = false
 
+[client]
+toolbarMode = "minimal"
+
 [theme]
 base = "light"
-primaryColor = "#257de0"
+primaryColor = "#1A1A1A"
+backgroundColor = "#EDEDED"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1A1A1A"
+borderColor = "#DADADA"
+codeBackgroundColor = "#F1F1F1"
+codeTextColor = "#1A1A1A"
+showWidgetBorder = true
+baseRadius = "10px"
+baseFontSize = 16
+font = "Manrope:https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap"
+headingFont = "'Bricolage Grotesque':https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap"
+headingFontSizes = ["3.6rem", "1.8rem", "1.1rem", "1rem", "1rem", "1rem"]
+headingFontWeights = [800, 800, 700, 700, 700, 700]
+
+[theme.sidebar]
+backgroundColor = "#F8F8F8"
+secondaryBackgroundColor = "#FFFFFF"
+headingFontSizes = ["1.1rem", "1.1rem", "1.1rem", "1rem", "1rem", "1rem"]

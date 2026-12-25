@@ -4,7 +4,7 @@ Predict the energy used by household appliances in the next 10-minute interval (
 
 **Live demo:** [abhishek-household-energy.streamlit.app](https://abhishek-household-energy.streamlit.app)
 
-This INT234 Predictive Analysis project compares Linear Regression, Ridge, Random Forest, Gradient Boosting and XGBoost with a naive "previous value" baseline. The practical questions are whether sensor and calendar data improve on simply repeating the last reading, and which conditions drive consumption.
+This INT234 Predictive Analytics project compares Linear Regression, Ridge, Random Forest, Gradient Boosting and XGBoost with a naive "previous value" baseline. The practical questions are whether sensor and calendar data improve on simply repeating the last reading, and which conditions drive consumption.
 
 ## Run the project
 
@@ -24,8 +24,8 @@ streamlit run app/app.py             # interactive demo
 2. `main.py` runs the full pipeline. It reads and validates the 19,735 readings, builds features, splits the timeline, tunes five models, and saves every chart and table in `reports/` and the best model in `models/`.
 3. `src/` holds the pipeline code: `data.py` (loading and checks), `features.py` (feature engineering and the time split), `models.py` (models, search spaces and metrics), `charts.py` (plots) and `explain.py` (feature importance and SHAP).
 4. `notebooks/01_eda.ipynb` explores the target, missing values, correlations, outliers and daily and weekly patterns. `notebooks/02_modeling.ipynb` walks through the features, the split, the model comparison and the drivers for a classroom demonstration.
-5. `app/app.py` is a Streamlit demo with sliders for temperature, humidity, hour and recent use, plus the model comparison and SHAP charts.
-6. `tests/test_pipeline.py` checks that the training period precedes the test period, that there are no NaNs after the lags, that the best model beats the naive baseline, and that the app starts.
+5. `app/app.py` is a Streamlit demo with sliders for recent use, time and conditions. Illustrated characters (`app/assets/`) offer ready-made moments and explain what each change did, and lead a short guided tour. The Dataset tab explains every column, and the Q&A tab answers common questions (edit them in `app/questions.md`), and the About tab sums up the project on one page. The app shows every chart with a summary, an explanation and its Python code.
+6. `tests/test_pipeline.py` checks that the training period precedes the test period, that there are no NaNs after the lags, that the best model beats the naive baseline, and that the app starts and explains changes correctly.
 7. `data/README.md` documents the original UCI dataset, field meanings, license and checksum.
 
 ## Dataset
@@ -94,7 +94,7 @@ Ranked by mean |SHAP| for the Random Forest on 1,000 test intervals. SHAP values
 | 9 | `RH_2_vs_24h` | 0.8% | Rising living-room humidity against its 24-hour mean signals people in the room. |
 | 10 | `T3_vs_24h` | 0.8% | Rising laundry-room temperature suggests the washer or dryer is running. |
 
-Recent use accounts for about 80% of the explanation and time of day for about 8%. The indoor sensors help as occupancy signals, through humidity and temperature changes in particular rooms. The weather barely matters over a 10-minute horizon. The built-in Random Forest importance gives the same top five ([`reports/feature_importance.csv`](reports/feature_importance.csv)).
+Recent use accounts for about 80% of the explanation and time of day for about 8%. The indoor sensors help as occupancy signals, through humidity and temperature changes in particular rooms. The weather barely matters over a 10-minute horizon. The built-in Random Forest importance gives the same top four ([`reports/feature_importance.csv`](reports/feature_importance.csv)).
 
 ## Output tables
 
@@ -102,11 +102,12 @@ Recent use accounts for about 80% of the explanation and time of day for about 8
 
 ## How to demo (viva)
 
-1. `streamlit run app/app.py`. The Prediction tab predicts 60 Wh for a quiet Wednesday at 18:00.
-2. Drag **Previous 10 minutes** to 800 Wh. The forecast rises to about 420 Wh, not 800, because the last hour was calm, and the SHAP bars show `lag_10min` raising it and `roll_mean_1h` holding it back.
-3. Raise **Average over the last hour** to 400 Wh and the forecast climbs to about 520 Wh: a sustained session keeps it high. With steady 150 Wh use, moving **Hour of day** from 3 to 18 lifts the forecast from 129 to 147 Wh. Time matters, but less than recent use.
-4. Open **Model comparison**: tree ensembles beat the naive "previous value" baseline (RMSE 56.8 vs 65.2), but the linear models do not.
-5. Open **Drivers (SHAP)**: recent use dominates, then time of day. Explain why indoor sensors are used as 24-hour changes: the warmer test month would otherwise break the model.
+1. `streamlit run app/app.py`. Click **Take the 1-minute tour** for a guided start. The Prediction tab predicts 60 Wh for a quiet Wednesday at 18:00.
+2. Drag **Previous 10 minutes** to 800 Wh. The forecast rises to about 520 Wh, not 800. The guide character says what changed and why, and the "What happens when you change it" chart shows the forecast for every other value.
+3. Click **Cooking dinner** (271 Wh), then **Burst just ended** (97 Wh): the forecast falls quickly once the latest reading drops. Then move **Hour of day** to see that time matters, but less than recent use.
+4. Open **Model comparison**. Under each chart, the tabs explain what is happening, how to read it and the Python code. Tree ensembles beat the naive "previous value" baseline (RMSE 56.8 vs 65.2), but the linear models do not.
+5. Use **Dataset** and **Q&A** to answer questions: type a word such as "leakage" to find the answer.
+6. Open **Drivers (SHAP)**: recent use dominates, then time of day. Explain why indoor sensors are used as 24-hour changes: the warmer test month would otherwise break the model.
 
 ## Limitations
 
@@ -115,6 +116,6 @@ Recent use accounts for about 80% of the explanation and time of day for about 8
 - **Spikes stay hard.** Large bursts above 400 Wh are underestimated by about 250 Wh on average and are predicted one interval late. RMSE is dominated by these few events.
 - **Log target.** Fitting on `log(1 + Wh)` lowers MAE and MAPE but biases predictions toward the median, which costs some RMSE on peaks.
 - **Light tuning.** Eight random draws per model on one time split. XGBoost and Random Forest are within 0.1 Wh RMSE of each other, so the "best model" ranking is not decisive.
-- **Simple app inputs.** One slider moves every room's temperature or humidity change together, and the 3-hour lag is approximated by the 3-hour mean.
+- **Simple app inputs.** By default the app estimates the 1-hour and 3-hour averages from three recent readings. One slider moves every room's temperature or humidity change together, and the 3-hour lag is approximated by the 3-hour mean.
 
 Dataset attribution and license are in [data/README.md](data/README.md). The project structure follows the [fan vibration classification](https://github.com/Arjun-Walia/fan-vibration-classification) coursework reference.

@@ -21,3 +21,5 @@ Indoor readings come from a ZigBee wireless sensor network and appliance energy 
 - [Original ZIP](https://archive.ics.uci.edu/static/public/374/appliances+energy+prediction.zip)
 - Data license: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - Archive SHA-256: `2fccf354445d886e7917620b0195db1f3e3e34d5a067a93b844694a4c561255a`
+
+The app's Dataset tab uses two small files made from this archive: `columns.csv` (meaning, unit and range of each column) and `sample_rows.csv` (the first 12 rows, rounded to 2 decimals).
