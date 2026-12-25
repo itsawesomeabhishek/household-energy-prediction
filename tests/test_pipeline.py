@@ -84,7 +84,7 @@ def test_best_model_beats_previous_value_baseline(split):
 def test_streamlit_app_starts():
     from streamlit.testing.v1 import AppTest
 
-    app = AppTest.from_file(str(ROOT / "app" / "app.py"), default_timeout=120).run()
+    app = AppTest.from_file(str(ROOT / "app" / "predictor.py"), default_timeout=120).run()
     assert not app.exception, app.exception
     assert any("Wh" in metric.value for metric in app.metric)
     app.slider(key="hour").set_value(8).run()  # change the hour and predict again
@@ -94,7 +94,7 @@ def test_streamlit_app_starts():
 def test_streamlit_app_explains_changes():
     from streamlit.testing.v1 import AppTest
 
-    app = AppTest.from_file(str(ROOT / "app" / "app.py"), default_timeout=120).run()
+    app = AppTest.from_file(str(ROOT / "app" / "predictor.py"), default_timeout=120).run()
     before = app.metric[0].value
     app.slider(key="previous").set_value(800).run()
     assert not app.exception, app.exception
@@ -115,7 +115,7 @@ def test_streamlit_app_explains_changes():
 def test_streamlit_tab_opens(view):
     from streamlit.testing.v1 import AppTest
 
-    app = AppTest.from_file(str(ROOT / "app" / "app.py"), default_timeout=120)
+    app = AppTest.from_file(str(ROOT / "app" / "predictor.py"), default_timeout=120)
     app.session_state["view"] = view
     app.run()
     assert not app.exception, app.exception
@@ -125,7 +125,7 @@ def test_streamlit_tab_opens(view):
 def test_streamlit_tour_visits_every_step():
     from streamlit.testing.v1 import AppTest
 
-    app = AppTest.from_file(str(ROOT / "app" / "app.py"), default_timeout=120).run()
+    app = AppTest.from_file(str(ROOT / "app" / "predictor.py"), default_timeout=120).run()
     app.button(key="tour-start").click().run()
     steps = 0
     while app.session_state["tour"] is not None:
@@ -151,3 +151,47 @@ def test_dataset_tab_matches_the_data(data):
     assert columns.loc[TARGET, "highest"] == data[TARGET].max()
     sample = pd.read_csv(ROOT / "data" / "sample_rows.csv")
     assert sample[TARGET].tolist() == data[TARGET].head(len(sample)).tolist()
+
+
+def test_landing_page_opens_and_the_game_keeps_score():
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(str(ROOT / "app" / "app.py"), default_timeout=120).run()
+    assert not app.exception
+    first = pd.read_csv(ROOT / "data" / "rounds.csv").iloc[0]
+    app.slider[0].set_value(300).run()
+    app.button(key="lock").click().run()
+    assert not app.exception
+    assert app.session_state.guesses == [300]
+    said = " ".join(html.proto.body for html in app.get("html"))
+    assert f"You were {abs(first.actual - 300)} Wh away and the model was {abs(first.actual - first.model)} Wh away" in said
+
+
+@pytest.mark.parametrize("asked,expected", [({"start_tour": True}, 0), ({}, None)])
+def test_tour_can_start_from_the_landing_page(asked, expected):
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(str(ROOT / "app" / "predictor.py"), default_timeout=120)
+    for key, value in asked.items():
+        app.session_state[key] = value
+    app.run()
+    assert not app.exception
+    assert (app.session_state.tour if "tour" in app.session_state else None) == expected
+
+
+def test_landing_page_numbers_match_the_data(data, split):
+    hours = pd.read_csv(ROOT / "data" / "hourly.csv")
+    weekend = data["date"].dt.dayofweek >= 5
+    for column, rows in [("weekday", data[~weekend]), ("weekend", data[weekend])]:
+        assert hours[column].tolist() == rows.groupby(rows["date"].dt.hour)[TARGET].mean().round(1).tolist()
+
+    rounds = pd.read_csv(ROOT / "data" / "rounds.csv", parse_dates=["time"])
+    readings = data.set_index("date")[TARGET]
+    _, test = split
+    model = joblib.load(ROOT / "models" / "best_model.joblib")
+    for moment in rounds.itertuples():
+        row = test[test["date"] == moment.time]
+        assert len(row) == 1 and readings[moment.time] == moment.actual
+        assert abs(model.predict(row[FEATURES])[0] - moment.model) <= 0.5
+        for minutes in range(10, 70, 10):
+            assert readings[moment.time - pd.Timedelta(minutes=minutes)] == getattr(moment, f"minus_{minutes}")

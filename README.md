@@ -24,8 +24,8 @@ streamlit run app/app.py             # interactive demo
 2. `main.py` runs the full pipeline. It reads and validates the 19,735 readings, builds features, splits the timeline, tunes five models, and saves every chart and table in `reports/` and the best model in `models/`.
 3. `src/` holds the pipeline code: `data.py` (loading and checks), `features.py` (feature engineering and the time split), `models.py` (models, search spaces and metrics), `charts.py` (plots) and `explain.py` (feature importance and SHAP).
 4. `notebooks/01_eda.ipynb` explores the target, missing values, correlations, outliers and daily and weekly patterns. `notebooks/02_modeling.ipynb` walks through the features, the split, the model comparison and the drivers for a classroom demonstration.
-5. `app/app.py` is a Streamlit demo with sliders for recent use, time and conditions. Illustrated characters (`app/assets/`) offer ready-made moments and explain what each change did, and lead a short guided tour. The Dataset tab explains every column, and the Q&A tab answers common questions (edit them in `app/questions.md`), and the About tab sums up the project on one page. The app shows every chart with a summary, an explanation and its Python code.
-6. `tests/test_pipeline.py` checks that the training period precedes the test period, that there are no NaNs after the lags, that the best model beats the naive baseline, and that the app starts and explains changes correctly.
+5. `streamlit run app/app.py` opens the demo. The landing page (`app/landing.py`) shows four moments in a drawn home with the model's real predictions, an average day, the guess of each tree in the forest, and a game with real test readings. The predictor (`app/predictor.py`) has sliders for recent use, time and conditions, and seven tabs. Wattson, an electricity meter, explains what each change did and leads a short tour. Every chart comes with a summary, an explanation and its Python code. `app/shared.py` holds what both pages use, and the Q&A answers are in `app/questions.md`.
+6. `tests/test_pipeline.py` checks that the training period precedes the test period, that there are no NaNs after the lags, that the best model beats the naive baseline, that the app starts and explains changes correctly, and that the numbers on the landing page match the data and the model.
 7. `data/README.md` documents the original UCI dataset, field meanings, license and checksum.
 
 ## Dataset
@@ -102,8 +102,8 @@ Recent use accounts for about 80% of the explanation and time of day for about 8
 
 ## How to demo (viva)
 
-1. `streamlit run app/app.py`. Click **Take the 1-minute tour** for a guided start. The Prediction tab predicts 60 Wh for a quiet Wednesday at 18:00.
-2. Drag **Previous 10 minutes** to 800 Wh. The forecast rises to about 520 Wh, not 800. The guide character says what changed and why, and the "What happens when you change it" chart shows the forecast for every other value.
+1. `streamlit run app/app.py`. Pick a moment on the landing page, then click **Take the tour** for a guided start, or **Open the predictor**. The Prediction tab predicts 60 Wh for a quiet Wednesday at 18:00.
+2. Drag **Previous 10 minutes** to 800 Wh. The forecast rises to about 520 Wh, not 800. Wattson says what changed and why, and the "What happens when you change it" chart shows the forecast for every other value.
 3. Click **Cooking dinner** (271 Wh), then **Burst just ended** (97 Wh): the forecast falls quickly once the latest reading drops. Then move **Hour of day** to see that time matters, but less than recent use.
 4. Open **Model comparison**. Under each chart, the tabs explain what is happening, how to read it and the Python code. Tree ensembles beat the naive "previous value" baseline (RMSE 56.8 vs 65.2), but the linear models do not.
 5. Use **Dataset** and **Q&A** to answer questions: type a word such as "leakage" to find the answer.
