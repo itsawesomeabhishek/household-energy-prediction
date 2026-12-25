@@ -146,7 +146,8 @@ def game():
 
 
 def landing(predictor):
-    st.html(f"<style>{asset('landing.css').replace('TREE', f'url({picture("tree")})')}</style>")
+    style = asset("landing.css").replace("TREE", f"url({picture('tree')})")
+    st.html(f"<style>{style}</style>")
     st.html(f"""<div class="hero" id="top">
       <nav><a class="logo" href="#top"><img src="{picture("logo")}" alt="">Next 10 Minutes</a>
         <a href="#day">A day</a><a href="#forest">The forest</a><a href="#game">Play</a><a href="#how">How it was built</a><a href="#inside">What’s inside</a>
